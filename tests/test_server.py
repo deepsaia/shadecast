@@ -161,7 +161,9 @@ def test_a_built_client_is_served_for_every_page_route_with_its_assets(tmp_path,
         assert page.status_code == 200 and "client" in page.text, path
         assert page.headers["Cache-Control"] == "no-store"
     assert client.get("/assets/index-abc123.js").text == "console.log(1)"
-    assert client.get("/favicon.ico").content == b"icon"
+    icon = client.get("/favicon.ico")
+    assert icon.content == b"icon" and icon.headers["Cache-Control"] == "no-cache"
+    assert client.get("/icon.svg").status_code == 404, "a missing file is a 404, never the page"
     assert client.get("/../secret.txt").status_code in (200, 404)
     assert client.get("/../secret.txt").text != "no"
     assert client.get("/api/v1/nope").status_code == 404

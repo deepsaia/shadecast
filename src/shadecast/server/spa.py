@@ -32,8 +32,16 @@ def mount(app: FastAPI, static_dir: Path) -> None:
     app.add_api_route("/{path:path}", SpaFallback(Path(static_dir)), methods=["GET"], include_in_schema=False)
 
 
+def _names_a_file(path: str) -> bool:
+    """A last segment with an extension asks for a file, which the page must never stand in for."""
+    return "." in path.rsplit("/", 1)[-1]
+
+
 class SpaFallback:
-    """Answers every path no route claimed: a root file, the index, or the unbuilt page."""
+    """Answers every path no route claimed: a root file, the index, a 404 for a missing file, or the unbuilt page.
+
+    Root files revalidate on every request, so a rebuilt client reaches the browser on a reload.
+    """
 
     def __init__(self, static_dir: Path) -> None:
         self._static_dir = static_dir
@@ -46,7 +54,9 @@ class SpaFallback:
             return HTMLResponse(NOT_BUILT, status_code=503)
         root_file = self._root_file(path)
         if root_file is not None:
-            return FileResponse(root_file)
+            return FileResponse(root_file, headers={"Cache-Control": "no-cache"})
+        if _names_a_file(path):
+            return JSONResponse(status_code=404, content={"error": f"no file /{path}"})
         return HTMLResponse(index.read_text(), headers={"Cache-Control": "no-store"})
 
     def _root_file(self, path: str) -> Path | None:
